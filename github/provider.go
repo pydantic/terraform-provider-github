@@ -166,6 +166,7 @@ func NewProvider(version, commit string) func() *schema.Provider {
 				"github_actions_environment_variable":                                   resourceGithubActionsEnvironmentVariable(),
 				"github_actions_organization_oidc_subject_claim_customization_template": resourceGithubActionsOrganizationOIDCSubjectClaimCustomizationTemplate(),
 				"github_actions_organization_permissions":                               resourceGithubActionsOrganizationPermissions(),
+				"github_actions_organization_policy":                                    resourceGithubActionsOrganizationPolicy(),
 				"github_actions_organization_secret":                                    resourceGithubActionsOrganizationSecret(),
 				"github_actions_organization_secret_repositories":                       resourceGithubActionsOrganizationSecretRepositories(),
 				"github_actions_organization_secret_repository":                         resourceGithubActionsOrganizationSecretRepository(),
