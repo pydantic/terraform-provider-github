@@ -1,7 +1,7 @@
 package github
 
 import (
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v88/github"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 )
@@ -20,14 +20,14 @@ var actionsPolicyEvents = []string{
 }
 
 var actionsPolicyActorTypes = []string{
-	string(github.ActionsPolicyActorTypeUser),
-	string(github.ActionsPolicyActorTypeBot),
-	string(github.ActionsPolicyActorTypeTeam),
-	string(github.ActionsPolicyActorTypeBusinessTeam),
-	string(github.ActionsPolicyActorTypeEnterpriseTeam),
-	string(github.ActionsPolicyActorTypeIntegrationInstallation),
-	string(github.ActionsPolicyActorTypeApp),
-	string(github.ActionsPolicyActorTypeRepositoryRole),
+	string(ActionsPolicyActorTypeUser),
+	string(ActionsPolicyActorTypeBot),
+	string(ActionsPolicyActorTypeTeam),
+	string(ActionsPolicyActorTypeBusinessTeam),
+	string(ActionsPolicyActorTypeEnterpriseTeam),
+	string(ActionsPolicyActorTypeIntegrationInstallation),
+	string(ActionsPolicyActorTypeApp),
+	string(ActionsPolicyActorTypeRepositoryRole),
 }
 
 // actionsPolicyCommonSchema returns the schema fields shared by all Actions policy resources.
@@ -109,28 +109,28 @@ func actionsPolicyCommonSchema() map[string]*schema.Schema {
 
 // expandActionsPolicyRules builds the policy rules from the allowed_actor and allowed_events fields.
 // It always returns a non-nil slice so that removing all rules on update clears them.
-func expandActionsPolicyRules(d *schema.ResourceData) []*github.ActionsPolicyRule {
-	rules := []*github.ActionsPolicyRule{}
+func expandActionsPolicyRules(d *schema.ResourceData) []*ActionsPolicyRule {
+	rules := []*ActionsPolicyRule{}
 
 	if v, ok := d.GetOk("allowed_actor"); ok {
-		var actors []*github.ActionsPolicyActor
+		var actors []*ActionsPolicyActor
 		for _, a := range v.(*schema.Set).List() {
 			actor := a.(map[string]any)
-			actors = append(actors, &github.ActionsPolicyActor{
+			actors = append(actors, &ActionsPolicyActor{
 				ID:   int64(actor["id"].(int)),
-				Type: github.ActionsPolicyActorType(actor["type"].(string)),
+				Type: ActionsPolicyActorType(actor["type"].(string)),
 			})
 		}
-		rules = append(rules, &github.ActionsPolicyRule{
-			Type:       github.ActionsPolicyRuleTypeRestrictActionsActors,
-			Parameters: &github.ActionsPolicyRuleParameters{AllowedActors: actors},
+		rules = append(rules, &ActionsPolicyRule{
+			Type:       ActionsPolicyRuleTypeRestrictActionsActors,
+			Parameters: &ActionsPolicyRuleParameters{AllowedActors: actors},
 		})
 	}
 
 	if v, ok := d.GetOk("allowed_events"); ok {
-		rules = append(rules, &github.ActionsPolicyRule{
-			Type:       github.ActionsPolicyRuleTypeRestrictActionEvents,
-			Parameters: &github.ActionsPolicyRuleParameters{AllowedEvents: expandStringList(v.(*schema.Set).List())},
+		rules = append(rules, &ActionsPolicyRule{
+			Type:       ActionsPolicyRuleTypeRestrictActionEvents,
+			Parameters: &ActionsPolicyRuleParameters{AllowedEvents: expandStringList(v.(*schema.Set).List())},
 		})
 	}
 
@@ -140,11 +140,11 @@ func expandActionsPolicyRules(d *schema.ResourceData) []*github.ActionsPolicyRul
 // expandActionsPolicyWorkflowPath builds the workflow_path condition. When
 // updating, an omitted workflow_path is sent as ~ALL because the API preserves
 // the existing workflow targeting if the condition is omitted.
-func expandActionsPolicyWorkflowPath(d *schema.ResourceData, isUpdate bool) *github.ActionsPolicyWorkflowPathConditionParameters {
+func expandActionsPolicyWorkflowPath(d *schema.ResourceData, isUpdate bool) *ActionsPolicyWorkflowPathConditionParameters {
 	v := d.Get("workflow_path").([]any)
 	if len(v) == 0 || v[0] == nil {
 		if isUpdate {
-			return &github.ActionsPolicyWorkflowPathConditionParameters{
+			return &ActionsPolicyWorkflowPathConditionParameters{
 				Include: []string{actionsPolicyAllWorkflows},
 				Exclude: []string{},
 			}
@@ -153,14 +153,14 @@ func expandActionsPolicyWorkflowPath(d *schema.ResourceData, isUpdate bool) *git
 	}
 
 	wp := v[0].(map[string]any)
-	return &github.ActionsPolicyWorkflowPathConditionParameters{
+	return &ActionsPolicyWorkflowPathConditionParameters{
 		Include: expandStringList(wp["include"].([]any)),
 		Exclude: expandStringList(wp["exclude"].([]any)),
 	}
 }
 
 // flattenActionsPolicyWorkflowPath returns nil when the condition targets all workflows.
-func flattenActionsPolicyWorkflowPath(conditions *github.ActionsPolicyConditions) []any {
+func flattenActionsPolicyWorkflowPath(conditions *ActionsPolicyConditions) []any {
 	if conditions == nil || conditions.WorkflowPath == nil {
 		return nil
 	}
@@ -175,7 +175,7 @@ func flattenActionsPolicyWorkflowPath(conditions *github.ActionsPolicyConditions
 }
 
 // flattenActionsPolicyCommon sets the schema fields shared by all Actions policy resources.
-func flattenActionsPolicyCommon(d *schema.ResourceData, policy *github.ActionsPolicy) error {
+func flattenActionsPolicyCommon(d *schema.ResourceData, policy *ActionsPolicy) error {
 	var events []any
 	var actors []any
 	for _, rule := range policy.Rules {
@@ -183,9 +183,9 @@ func flattenActionsPolicyCommon(d *schema.ResourceData, policy *github.ActionsPo
 			continue
 		}
 		switch rule.Type {
-		case github.ActionsPolicyRuleTypeRestrictActionEvents:
+		case ActionsPolicyRuleTypeRestrictActionEvents:
 			events = append(events, flattenStringList(rule.Parameters.AllowedEvents)...)
-		case github.ActionsPolicyRuleTypeRestrictActionsActors:
+		case ActionsPolicyRuleTypeRestrictActionsActors:
 			for _, a := range rule.Parameters.AllowedActors {
 				actors = append(actors, map[string]any{"id": int(a.ID), "type": string(a.Type)})
 			}

@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v88/github"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -45,16 +45,16 @@ func resourceGithubActionsRepositoryPolicyCreate(ctx context.Context, d *schema.
 	repoName := d.Get("repository").(string)
 	ctx = tflog.SetField(ctx, "repository", repoName)
 
-	req := github.CreateActionsPolicyRequest{
+	req := CreateActionsPolicyRequest{
 		Name:        d.Get("name").(string),
 		Enforcement: github.RulesetEnforcement(d.Get("enforcement").(string)),
 		Rules:       expandActionsPolicyRules(d),
 	}
 	if wp := expandActionsPolicyWorkflowPath(d, false); wp != nil {
-		req.Conditions = &github.ActionsPolicyConditions{WorkflowPath: wp}
+		req.Conditions = &ActionsPolicyConditions{WorkflowPath: wp}
 	}
 
-	policy, _, err := meta.v3client.Actions.CreateRepositoryPolicy(ctx, meta.name, repoName, req)
+	policy, _, err := createActionsPolicy(ctx, meta.v3client, actionsRepositoryPoliciesURL(meta.name, repoName), req)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -76,7 +76,7 @@ func resourceGithubActionsRepositoryPolicyRead(ctx context.Context, d *schema.Re
 	}
 	ctx = tflog.SetField(ctx, "repository", repoName)
 
-	policy, _, err := meta.v3client.Actions.GetRepositoryPolicy(ctx, meta.name, repoName, policyID)
+	policy, _, err := getActionsPolicy(ctx, meta.v3client, actionsRepositoryPoliciesURL(meta.name, repoName), policyID)
 	if err != nil {
 		if ghErr, ok := errors.AsType[*github.ErrorResponse](err); ok && ghErr.Response.StatusCode == http.StatusNotFound {
 			tflog.Info(ctx, "Removing Actions policy from state because it no longer exists in GitHub", map[string]any{"policy_id": policyID})
@@ -103,14 +103,14 @@ func resourceGithubActionsRepositoryPolicyUpdate(ctx context.Context, d *schema.
 	}
 	ctx = tflog.SetField(ctx, "repository", repoName)
 
-	req := github.UpdateActionsPolicyRequest{
+	req := UpdateActionsPolicyRequest{
 		Name:        new(d.Get("name").(string)),
 		Enforcement: new(github.RulesetEnforcement(d.Get("enforcement").(string))),
-		Conditions:  &github.ActionsPolicyConditions{WorkflowPath: expandActionsPolicyWorkflowPath(d, true)},
+		Conditions:  &ActionsPolicyConditions{WorkflowPath: expandActionsPolicyWorkflowPath(d, true)},
 		Rules:       expandActionsPolicyRules(d),
 	}
 
-	if _, _, err := meta.v3client.Actions.UpdateRepositoryPolicy(ctx, meta.name, repoName, policyID, req); err != nil {
+	if _, _, err := updateActionsPolicy(ctx, meta.v3client, actionsRepositoryPoliciesURL(meta.name, repoName), policyID, req); err != nil {
 		return diag.FromErr(err)
 	}
 
@@ -125,7 +125,7 @@ func resourceGithubActionsRepositoryPolicyDelete(ctx context.Context, d *schema.
 	}
 	ctx = tflog.SetField(ctx, "repository", repoName)
 
-	if _, err := meta.v3client.Actions.DeleteRepositoryPolicy(ctx, meta.name, repoName, policyID); err != nil {
+	if err := deleteActionsPolicy(ctx, meta.v3client, actionsRepositoryPoliciesURL(meta.name, repoName), policyID); err != nil {
 		if ghErr, ok := errors.AsType[*github.ErrorResponse](err); ok && ghErr.Response.StatusCode == http.StatusNotFound {
 			return nil
 		}

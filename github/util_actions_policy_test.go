@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/google/go-github/v93/github"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
@@ -35,7 +34,7 @@ func TestExpandActionsPolicyRules(t *testing.T) {
 			"enforcement": "disabled",
 		})
 
-		got, err := json.Marshal(github.UpdateActionsPolicyRequest{Rules: expandActionsPolicyRules(d)})
+		got, err := json.Marshal(UpdateActionsPolicyRequest{Rules: expandActionsPolicyRules(d)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +85,7 @@ func TestExpandActionsPolicyWorkflowPath(t *testing.T) {
 func TestFlattenActionsPolicyCommon(t *testing.T) {
 	d := schema.TestResourceDataRaw(t, actionsPolicyCommonSchema(), map[string]any{})
 
-	var policy github.ActionsPolicy
+	var policy ActionsPolicy
 	body := `{"id":42,"name":"some-policy","target":"actions","enforcement":"active","conditions":{"workflow_path":{"include":["~ALL"],"exclude":[]}},"rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request","pull_request_target"]}},{"type":"restrict_actions_actors","parameters":{"allowed_actors":[{"id":5,"type":"RepositoryRole"}]}}]}`
 	if err := json.Unmarshal([]byte(body), &policy); err != nil {
 		t.Fatal(err)
@@ -114,8 +113,8 @@ func TestFlattenActionsPolicyCommon(t *testing.T) {
 }
 
 func TestFlattenActionsPolicyWorkflowPath(t *testing.T) {
-	got := flattenActionsPolicyWorkflowPath(&github.ActionsPolicyConditions{
-		WorkflowPath: &github.ActionsPolicyWorkflowPathConditionParameters{
+	got := flattenActionsPolicyWorkflowPath(&ActionsPolicyConditions{
+		WorkflowPath: &ActionsPolicyWorkflowPathConditionParameters{
 			Include: []string{".github/workflows/a.yml"},
 			Exclude: []string{},
 		},
