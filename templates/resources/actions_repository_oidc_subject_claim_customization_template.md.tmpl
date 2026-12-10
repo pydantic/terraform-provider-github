@@ -28,6 +28,13 @@ The following arguments are supported:
 
 - `use_default` - (Required) Whether to use the default template or not. If `true`, `include_claim_keys` must not be set.
 - `include_claim_keys` - (Optional) A list of OpenID Connect claims.
+- `use_immutable_subject` - (Optional) Whether the subject claim uses the immutable format, which has the owner and repository IDs (`repo:OWNER@OWNER_ID/REPO@REPO_ID:...`). If unset, the repository keeps its current format. Destroying the resource does not change the format.
+
+## Attributes Reference
+
+The following additional attributes are exported:
+
+- `sub_claim_prefix` - The prefix of the subject claim that GitHub issues for this repository, for example `repo:my-org@1234/example-repository@5678`.
 
 ## Import
 

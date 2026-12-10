@@ -39,6 +39,19 @@ func resourceGithubActionsRepositoryOIDCSubjectClaimCustomizationTemplate() *sch
 					Type: schema.TypeString,
 				},
 			},
+			// Not in the upstream provider yet:
+			// https://github.com/integrations/terraform-provider-github/issues/3548
+			"use_immutable_subject": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Computed:    true,
+				Description: "Whether the subject claim uses the immutable format, which has the owner and repository IDs ('repo:OWNER@OWNER_ID/REPO@REPO_ID:...'). If unset, the repository keeps its current format.",
+			},
+			"sub_claim_prefix": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "The prefix of the subject claim that GitHub issues for this repository.",
+			},
 		},
 	}
 }
@@ -56,8 +69,14 @@ func resourceGithubActionsRepositoryOIDCSubjectClaimCustomizationTemplateCreateO
 		return errors.New("include_claim_keys cannot be set when use_default is true")
 	}
 
-	customOIDCSubjectClaimTemplate := &github.OIDCSubjectClaimCustomTemplate{
+	customOIDCSubjectClaimTemplate := &repoOIDCSubjectClaimCustomTemplate{
 		UseDefault: &useDefault,
+	}
+
+	// GetOk cannot tell an explicit 'false' from an unset value, and an
+	// explicit 'false' must reach the API to opt the repository out again.
+	if v, ok := d.GetOkExists("use_immutable_subject"); ok { //nolint:staticcheck // SA1019 // We sometimes need to use GetOkExists for booleans
+		customOIDCSubjectClaimTemplate.UseImmutableSubject = new(v.(bool))
 	}
 
 	if includeClaimKeys != nil {
@@ -74,7 +93,7 @@ func resourceGithubActionsRepositoryOIDCSubjectClaimCustomizationTemplateCreateO
 	}
 
 	ctx := context.Background()
-	_, err := client.Actions.SetRepoOIDCSubjectClaimCustomTemplate(ctx, owner, repository, customOIDCSubjectClaimTemplate)
+	_, err := setRepoOIDCSubjectClaimCustomTemplate(ctx, client, owner, repository, customOIDCSubjectClaimTemplate)
 	if err != nil {
 		return err
 	}
@@ -90,7 +109,7 @@ func resourceGithubActionsRepositoryOIDCSubjectClaimCustomizationTemplateRead(d 
 	owner := meta.(*Owner).name
 
 	ctx := context.Background()
-	template, _, err := client.Actions.GetRepoOIDCSubjectClaimCustomTemplate(ctx, owner, repository)
+	template, _, err := getRepoOIDCSubjectClaimCustomTemplate(ctx, client, owner, repository)
 	if err != nil {
 		return deleteResourceOn404AndSwallow304OtherwiseReturnError(err, d, "actions repository oidc subject claim customization template (%s, %s)", owner, repository)
 	}
@@ -104,6 +123,12 @@ func resourceGithubActionsRepositoryOIDCSubjectClaimCustomizationTemplateRead(d 
 	if err = d.Set("include_claim_keys", template.IncludeClaimKeys); err != nil {
 		return err
 	}
+	if err = d.Set("use_immutable_subject", template.usesImmutableSubject()); err != nil {
+		return err
+	}
+	if err = d.Set("sub_claim_prefix", template.SubClaimPrefix); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -111,6 +136,9 @@ func resourceGithubActionsRepositoryOIDCSubjectClaimCustomizationTemplateRead(d 
 func resourceGithubActionsRepositoryOIDCSubjectClaimCustomizationTemplateDelete(d *schema.ResourceData, meta any) error {
 	// Reset the repository to use the default claims
 	// https://docs.github.com/en/actions/deployment/security-hardening-your-deployments/about-security-hardening-with-openid-connect#using-the-default-subject-claims
+	//
+	// This leaves the subject format ('use_immutable_subject') as it is: changing
+	// it back would break every trust policy that matches the immutable subject.
 	client := meta.(*Owner).v3client
 
 	repository := d.Get("repository").(string)
